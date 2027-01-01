@@ -15,7 +15,7 @@ jobs:
         with:
           node-version: 20
       - run: npm i -g vercel@latest
-      - run: mkdir -p site && unzip -o '*.zip' -d site
+      - run: mkdir -p site && unzip -o '*.zip' -d site && if [ ! -f site/index.html ]; then d=$(find site -maxdepth 3 -name index.html | head -1); echo found $d; if [ -n "$d" ]; then cp -a $(dirname $d)/. site/; fi; fi && ls site | head -20
       - run: git config user.name aQIB && git config user.email greenlandic666@gmail.com && git commit --allow-empty -m deploy --author='aQIB <greenlandic666@gmail.com>'
       - run: vercel pull --yes --environment=production --token=${{ secrets.VERCEL_TOKEN }}
       - run: cp -a site/. . && rm -rf site .github
