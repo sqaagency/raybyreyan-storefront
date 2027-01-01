@@ -35,7 +35,8 @@ jobs:
               tslug = os.path.basename(template)[:-5]
               html = open(template, encoding='utf-8', errors='ignore').read()
               data = json.load(urllib.request.urlopen('https://api.raybyreyan.com/api/products?limit=100', timeout=30))
-              items = data.get('products') or []
+              items = data.get('items') or data.get('products') or []
+              print('items', len(items))
               for p in items:
                   slug = p.get('slug')
                   if not slug: continue
@@ -43,7 +44,7 @@ jobs:
                   os.makedirs(f'site/product/{slug}', exist_ok=True)
                   open(f'site/product/{slug}.html','w',encoding='utf-8').write(out)
                   open(f'site/product/{slug}/index.html','w',encoding='utf-8').write(out)
-                  print('generated', slug, 'from', tslug)
+                  print('generated', slug)
           PY
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
