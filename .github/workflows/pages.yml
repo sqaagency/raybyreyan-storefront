@@ -26,26 +26,24 @@ jobs:
             inner=$(find site -mindepth 2 -maxdepth 3 -name index.html | head -1)
             if [ -n "$inner" ]; then cp -a "$(dirname "$inner")"/. site/; fi
           fi
-          find site -maxdepth 3 -name '*.html' | sort | head -100
           python3 - <<'PY'
-          import json, os, shutil, urllib.request, glob
-          templates = sorted(glob.glob('site/product/*.html')) + sorted(glob.glob('site/product/*/index.html'))
-          print('product templates', templates[:20])
-          template = templates[0] if templates else None
-          if template:
-              try:
-                  data = json.load(urllib.request.urlopen('https://api.raybyreyan.com/api/products?limit=100', timeout=30))
-                  items = data.get('products') or data.get('data') or data.get('items') or []
-                  print('api products', len(items))
-                  for p in items:
-                      slug = p.get('slug')
-                      if not slug: continue
-                      os.makedirs(f'site/product/{slug}', exist_ok=True)
-                      shutil.copyfile(template, f'site/product/{slug}.html')
-                      shutil.copyfile(template, f'site/product/{slug}/index.html')
-                      print('generated', slug)
-              except Exception as e:
-                  print('product generation failed', e)
+          import json, os, urllib.request, glob
+          templates = sorted(glob.glob('site/product/*.html'))
+          print('templates', templates)
+          if templates:
+              template = templates[0]
+              tslug = os.path.basename(template)[:-5]
+              html = open(template, encoding='utf-8', errors='ignore').read()
+              data = json.load(urllib.request.urlopen('https://api.raybyreyan.com/api/products?limit=100', timeout=30))
+              items = data.get('products') or []
+              for p in items:
+                  slug = p.get('slug')
+                  if not slug: continue
+                  out = html.replace(tslug, slug)
+                  os.makedirs(f'site/product/{slug}', exist_ok=True)
+                  open(f'site/product/{slug}.html','w',encoding='utf-8').write(out)
+                  open(f'site/product/{slug}/index.html','w',encoding='utf-8').write(out)
+                  print('generated', slug, 'from', tslug)
           PY
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
