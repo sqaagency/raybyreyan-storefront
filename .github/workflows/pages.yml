@@ -28,19 +28,31 @@ jobs:
           fi
           python3 - <<'PY'
           import json, os, urllib.request, glob
+          def get(u):
+              return json.load(urllib.request.urlopen(u, timeout=30))
           templates = sorted(glob.glob('site/product/*.html'))
           print('templates', templates)
+          slugs = ['addicted','after-love','age-of-hermis','baad-e-saba','baaghi','celestial','intense-with-you','khana-badoosh','la-imagine','purple','she-is-beautiful','suits','velvet','virsa','white-lavender']
+          try:
+              data = get('https://api.raybyreyan.com/api/products?limit=100')
+              slugs += [p['slug'] for p in data.get('items',[]) if p.get('slug')]
+          except Exception as e: print(e)
           if templates:
-              template = templates[0]
-              tslug = os.path.basename(template)[:-5]
+              template = templates[0]; tslug = os.path.basename(template)[:-5]
               html = open(template, encoding='utf-8', errors='ignore').read()
-              data = json.load(urllib.request.urlopen('https://api.raybyreyan.com/api/products?limit=100', timeout=30))
-              items = data.get('items') or data.get('products') or []
-              print('items', len(items))
-              for p in items:
-                  slug = p.get('slug')
-                  if not slug: continue
+              try:
+                  tp = get(f'https://api.raybyreyan.com/api/products/{tslug}')
+                  tprod = tp.get('product') or tp
+              except Exception:
+                  tprod = {}
+              for slug in sorted(set(slugs)):
                   out = html.replace(tslug, slug)
+                  try:
+                      d = get(f'https://api.raybyreyan.com/api/products/{slug}')
+                      prod = d.get('product') or d
+                      if tprod.get('name') and prod.get('name'): out = out.replace(tprod['name'], prod['name'])
+                      if tprod.get('id') and prod.get('id'): out = out.replace(str(tprod['id']), str(prod['id']))
+                  except Exception as e: print(slug, e)
                   os.makedirs(f'site/product/{slug}', exist_ok=True)
                   open(f'site/product/{slug}.html','w',encoding='utf-8').write(out)
                   open(f'site/product/{slug}/index.html','w',encoding='utf-8').write(out)
