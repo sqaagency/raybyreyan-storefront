@@ -18,18 +18,35 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Extract site zip
+      - name: Extract site zip and generate product pages
         run: |
           mkdir -p site
           unzip -o *.zip -d site
           if [ ! -f site/index.html ]; then
             inner=$(find site -mindepth 2 -maxdepth 3 -name index.html | head -1)
-            if [ -n "$inner" ]; then
-              dir=$(dirname "$inner")
-              cp -a "$dir"/. site/
-            fi
+            if [ -n "$inner" ]; then cp -a "$(dirname "$inner")"/. site/; fi
           fi
-          ls -la site | head -50
+          find site -maxdepth 3 -name '*.html' | sort | head -100
+          python3 - <<'PY'
+          import json, os, shutil, urllib.request, glob
+          templates = sorted(glob.glob('site/product/*.html')) + sorted(glob.glob('site/product/*/index.html'))
+          print('product templates', templates[:20])
+          template = templates[0] if templates else None
+          if template:
+              try:
+                  data = json.load(urllib.request.urlopen('https://api.raybyreyan.com/api/products?limit=100', timeout=30))
+                  items = data.get('products') or data.get('data') or data.get('items') or []
+                  print('api products', len(items))
+                  for p in items:
+                      slug = p.get('slug')
+                      if not slug: continue
+                      os.makedirs(f'site/product/{slug}', exist_ok=True)
+                      shutil.copyfile(template, f'site/product/{slug}.html')
+                      shutil.copyfile(template, f'site/product/{slug}/index.html')
+                      print('generated', slug)
+              except Exception as e:
+                  print('product generation failed', e)
+          PY
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
